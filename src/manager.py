@@ -71,4 +71,17 @@ class Manager:
             )
         for tenant in tenants_in_apartment ] 
     
-    
+    def get_debtors(self, apartment_key, year, month):
+        debtors = []
+        settlement = self.get_settlement(apartment_key, year, month)
+        tenants_settlements = self.create_tenants_settlements(settlement)
+        
+        for ts in tenants_settlements:
+            if ts.total_transfers_pln < ts.total_due_pln:
+                debtors.append({
+                    'tenant': ts.tenant,
+                    'total_due': ts.total_due_pln,
+                    'total_paid': ts.total_transfers_pln,
+                    'debt': ts.total_due_pln - ts.total_transfers_pln
+                })   
+        return debtors

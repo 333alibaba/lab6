@@ -1,5 +1,6 @@
 from src.manager import Manager
 from src.models import Parameters
+import sys
 
 
 def print_section_header(title: str):
@@ -63,11 +64,45 @@ def display_tenants(manager):
                 print(f"      • {format_currency(transfer.amount_pln):>15}  Date: {transfer.date}  Period: {month_year}")
 
 
+def display_settlement_cli(manager, apartment_key: str, year: int, month: int):
+    """Display settlement for a specific apartment and month via CLI arguments"""
+    print_section_header(f"ROZLICZENIE: {apartment_key} ({year}/{month:02d})")
+    
+    try:
+        settlement = manager.get_settlement(apartment_key, year, month)
+        print(f"Dane rozliczenia: {settlement}\n")
+        
+        tenants_settlements = manager.create_tenants_settlements(settlement)
+        print_subsection_header("Rozliczenia lokatorów")
+        for ts in tenants_settlements:
+            print(f" • Lokator: {ts.tenant:<15} | Do zapłaty: {format_currency(ts.total_due_pln):>12} | Wpłacono: {format_currency(ts.total_transfers_pln):>12}")
+            
+        debtors = manager.get_debtors(apartment_key, year, month)
+        if debtors:
+            print_subsection_header("Wykryto dłużników w tym miesiącu")
+            for d in debtors:
+                print(f"   -> {d['tenant']}: niedopłata {format_currency(d['debt'])} (wpłacił {format_currency(d['total_paid'])} z {format_currency(d['total_due'])})")
+        else:
+            print("\nBrak dłużników w tym miesiącu.")
+            
+    except Exception as e:
+        print(f"Błąd podczas generowania rozliczenia dla '{apartment_key}': {e}")
+
 if __name__ == '__main__':
     parameters = Parameters()
     manager = Manager(parameters)
 
-    display_apartments(manager)
-    display_tenants(manager)
+    if len(sys.argv) >= 4:
+        apartment_key = sys.argv[1]
+        try:
+            year = int(sys.argv[2])
+            month = int(sys.argv[3])
+            display_settlement_cli(manager, apartment_key, year, month)
+        except ValueError:
+            print("Błąd: Rok oraz miesiąc muszą być liczbami całkowitymi")
+            print("Przykład użycia: python main.py apart-polanka 2024 1")
+    else:
+        display_apartments(manager)
+        display_tenants(manager)
     
     print(f"\n{'=' * 70}\n")
